@@ -75,7 +75,7 @@ export const useGameLoop = ({ gameState, setGameState }: UseGameLoopProps) => {
     return null;
   }, []);
 
-  const gameLoop = useCallback((timestamp: number) => {
+  const gameLoop = useCallback((_timestamp: number) => {
     if (gameState.gameStatus !== 'playing') return;
 
     setGameState((prev) => {
@@ -87,10 +87,11 @@ export const useGameLoop = ({ gameState, setGameState }: UseGameLoopProps) => {
           ...bullet,
           position: {
             ...bullet.position,
-            y: bullet.position.y - 10,
+            x: bullet.position.x + (bullet.velocity?.x || 0),
+            y: bullet.position.y + (bullet.velocity?.y || -10),
           },
         }))
-        .filter((bullet) => bullet.position.y > -50);
+        .filter((bullet) => bullet.position.y > -50 && bullet.position.x > -50 && bullet.position.x < window.innerWidth + 50);
 
       // Move enemies
       newState.enemies = prev.enemies
@@ -130,7 +131,23 @@ export const useGameLoop = ({ gameState, setGameState }: UseGameLoopProps) => {
                 ...newState.player,
                 health: Math.min(100, newState.player.health + 30),
               };
+            } else if (powerUp.type === 'tripleshot') {
+              newState.player = {
+                ...newState.player,
+                activeWeapon: 'tripleshot',
+              };
+            } else if (powerUp.type === 'spread') {
+              newState.player = {
+                ...newState.player,
+                activeWeapon: 'spread',
+              };
+            } else if (powerUp.type === 'laser') {
+              newState.player = {
+                ...newState.player,
+                activeWeapon: 'laser',
+              };
             }
+            // rapidfire and shield don't change weapon but could add other effects
             return false;
           }
           return powerUp.position.y < window.innerHeight;
@@ -167,18 +184,6 @@ export const useGameLoop = ({ gameState, setGameState }: UseGameLoopProps) => {
       newState.bullets = newState.bullets.filter((b) => !bulletsToRemove.has(b.id));
       newState.enemies = newState.enemies.filter((e) => !enemiesToRemove.has(e.id));
 
-      // Spawn new enemies
-      const newEnemy = spawnEnemy(timestamp);
-      if (newEnemy) {
-        newState.enemies.push(newEnemy);
-      }
-
-      // Spawn power-ups
-      const newPowerUp = spawnPowerUp(timestamp);
-      if (newPowerUp) {
-        newState.powerUps.push(newPowerUp);
-      }
-
       // Check game over
       if (newState.player.health <= 0) {
         newState.gameStatus = 'gameover';
@@ -203,6 +208,135 @@ export const useGameLoop = ({ gameState, setGameState }: UseGameLoopProps) => {
       }
     };
   }, [gameState.gameStatus, gameLoop]);
+
+  // Separate interval for spawning enemies
+  useEffect(() => {
+    if (gameState.gameStatus !== 'playing') return;
+
+    const spawnInterval = setInterval(() => {
+      // Boss spawn logic - every 500 points
+      const shouldSpawnBoss =
+        gameState.score > 0 &&
+        gameState.score % 500 === 0 &&
+        !gameState.enemies.some((e) => e.isBoss);
+
+      if (shouldSpawnBoss) {
+        const bossTypes: Array<'boss-vader' | 'boss-reaper'> = ['boss-vader', 'boss-reaper'];
+        const type = bossTypes[Math.floor(Math.random() * bossTypes.length)];
+
+        const boss: Enemy = {
+          id: `boss-${Date.now()}`,
+          position: {
+            x: window.innerWidth / 2 - 60,
+            y: -100,
+          },
+          width: 120,
+          height: 120,
+          velocity: {
+            x: 2,
+            y: 0.5,
+          },
+          type,
+          health: 50,
+          points: 500,
+          isBoss: true,
+          attackPattern: 'zigzag',
+        };
+
+        setGameState((prev) => ({
+          ...prev,
+          enemies: [...prev.enemies, boss],
+        }));
+      } else {
+        // Regular enemy spawn
+        const types: Array<'pumpkin' | 'ghost' | 'skull' | 'bat' | 'witch'> = [
+          'pumpkin',
+          'ghost',
+          'skull',
+          'bat',
+          'witch',
+        ];
+        const type = types[Math.floor(Math.random() * types.length)];
+
+        const healthMap = {
+          pumpkin: 1,
+          ghost: 1,
+          skull: 3,
+          bat: 2,
+          witch: 4,
+        };
+
+        const pointsMap = {
+          pumpkin: 10,
+          ghost: 20,
+          skull: 30,
+          bat: 25,
+          witch: 40,
+        };
+
+        const enemy: Enemy = {
+          id: `enemy-${Date.now()}-${Math.random()}`,
+          position: {
+            x: Math.random() * (window.innerWidth - 60),
+            y: -60,
+          },
+          width: 50,
+          height: 50,
+          velocity: {
+            x: type === 'bat' ? Math.random() * 2 - 1 : 0,
+            y: 1 + gameState.level * 0.3,
+          },
+          type,
+          health: healthMap[type],
+          points: pointsMap[type],
+          attackPattern: type === 'bat' ? 'zigzag' : 'straight',
+        };
+
+        setGameState((prev) => ({
+          ...prev,
+          enemies: [...prev.enemies, enemy],
+        }));
+      }
+    }, Math.max(800, 2000 - gameState.level * 100));
+
+    return () => clearInterval(spawnInterval);
+  }, [gameState.gameStatus, gameState.level, setGameState]);
+
+  // Separate interval for spawning power-ups
+  useEffect(() => {
+    if (gameState.gameStatus !== 'playing') return;
+
+    const powerUpInterval = setInterval(() => {
+      const types: Array<'health' | 'rapidfire' | 'shield' | 'tripleshot' | 'spread' | 'laser'> = [
+        'health',
+        'rapidfire',
+        'shield',
+        'tripleshot',
+        'spread',
+        'laser',
+      ];
+      const type = types[Math.floor(Math.random() * types.length)];
+
+      const powerUp: PowerUp = {
+        id: `powerup-${Date.now()}`,
+        position: {
+          x: Math.random() * (window.innerWidth - 40),
+          y: -40,
+        },
+        width: 40,
+        height: 40,
+        velocity: { x: 0, y: 2 },
+        type,
+      };
+
+      setGameState((prev) => ({
+        ...prev,
+        powerUps: [...prev.powerUps, powerUp],
+      }));
+    }, 15000);
+
+    return () => clearInterval(powerUpInterval);
+  }, [gameState.gameStatus, setGameState]);
 
   return null;
 };

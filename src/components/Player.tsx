@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import type { Player as PlayerType } from '../types/game';
 
 interface PlayerProps {
@@ -7,22 +6,25 @@ interface PlayerProps {
 
 export const Player = ({ player }: PlayerProps) => {
   return (
-    <motion.div
-      className="absolute text-6xl select-none cursor-pointer"
+    <div
+      className="absolute text-6xl select-none pointer-events-none will-change-transform"
       style={{
         left: player.position.x,
         top: player.position.y,
-      }}
-      animate={{
-        scale: [1, 1.1, 1],
-      }}
-      transition={{
-        duration: 0.5,
-        repeat: Infinity,
-        ease: 'easeInOut',
+        transform: 'translateZ(0)', // Hardware acceleration
       }}
     >
-      🚀
-    </motion.div>
+      <div className="relative" style={{ transform: 'rotate(-45deg)' }}>
+        <div className="animate-pulse">🚀</div>
+        <div
+          className="absolute inset-0 blur-md opacity-50"
+          style={{
+            filter: 'blur(8px)',
+          }}
+        >
+          🚀
+        </div>
+      </div>
+    </div>
   );
 };

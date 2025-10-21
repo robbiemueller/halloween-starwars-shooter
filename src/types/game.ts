@@ -12,9 +12,11 @@ export interface GameObject {
 }
 
 export interface Enemy extends GameObject {
-  type: 'pumpkin' | 'ghost' | 'skull';
+  type: 'pumpkin' | 'ghost' | 'skull' | 'bat' | 'witch' | 'boss-vader' | 'boss-reaper';
   health: number;
   points: number;
+  isBoss?: boolean;
+  attackPattern?: 'straight' | 'zigzag' | 'circle';
 }
 
 export interface Bullet extends GameObject {
@@ -24,10 +26,11 @@ export interface Bullet extends GameObject {
 export interface Player extends GameObject {
   health: number;
   maxHealth: number;
+  activeWeapon?: 'normal' | 'tripleshot' | 'spread' | 'laser';
 }
 
 export interface PowerUp extends GameObject {
-  type: 'health' | 'rapidfire' | 'shield';
+  type: 'health' | 'rapidfire' | 'shield' | 'tripleshot' | 'spread' | 'laser';
 }
 
 export interface GameState {

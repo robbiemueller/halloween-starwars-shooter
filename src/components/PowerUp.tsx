@@ -9,6 +9,9 @@ const powerUpEmojis = {
   health: '❤️',
   rapidfire: '⚡',
   shield: '🛡️',
+  tripleshot: '🔱',
+  spread: '💫',
+  laser: '🔥',
 };
 
 export const PowerUp = ({ powerUp }: PowerUpProps) => {
